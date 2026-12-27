@@ -5,42 +5,31 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-24.04
-    env:
-      VAULT_PASSWORD: demo-pass-123
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Setup
-        run: python3 setup_vault.py && pip install -r requirements.txt
-      - name: 01 Files
-        run: ls && python3 vault.py --help
-      - name: 02 Encrypt
         run: |
-          echo "My confidential notes" > notes.txt
-          cat notes.txt
-          python3 vault.py encrypt notes.txt notes.enc
-          head -c 64 notes.enc | xxd
-      - name: 03 Decrypt
-        run: |
-          python3 vault.py decrypt notes.enc restored.txt
-          sha256sum notes.txt restored.txt
-      - name: 04 Wrong password
-        run: VAULT_PASSWORD=wrong python3 vault.py decrypt notes.enc bad.txt || ls
-      - name: 05 Changed file
-        run: |
-          cp notes.enc changed.enc
-          echo x >> changed.enc
-          python3 vault.py decrypt changed.enc bad.txt || echo "Change detected"
-      - name: 06 Tests
+          python3 setup_vault.py
+          python3 setup_web.py
+          pip install -r requirements.txt
+          playwright install --with-deps chromium
+      - name: Tool tests
         run: python3 test_vault.py
-      - name: 07 History
-        run: cat history.log
-      - name: Save results
+      - name: Web tests
+        run: python3 test_web.py
+      - name: Screenshots
+        run: |
+          python3 web.py &
+          sleep 3
+          python3 capture.py
+      - name: Save
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@github.com"
-          rm -rf __pycache__ && git add -A
-          git commit -m "Add File Vault code and results" || exit 0
+          rm -rf __pycache__
+          git add -A
+          git commit -m "Add web version and screenshots" || exit 0
           git push
